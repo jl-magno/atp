@@ -9,7 +9,7 @@ def clear_screen():
 def display_header():
     clear_screen()
     print('\n\x1b[1;92m' + '='*50 + '\x1b[0m')
-    print('\x1b[1;92m   FACEBOOK PROFESSIONAL MODE PUBLIC POST TOOL   \x1b[0m')
+    print('\x1b[1;92m   FACEBOOK CUSTOM MESSAGE CYCLER TOOL   \x1b[0m')
     print('\x1b[1;92m' + '='*50 + '\x1b[0m')
     print('\x1b[1;97mOwner     : Bryson\x1b[0m')
     print('\x1b[1;97mFB UID    : 61578130127315\x1b[0m')
@@ -20,96 +20,94 @@ def get_user_id(access_token):
     try:
         url = f'https://graph.facebook.com/v18.0/me?access_token={access_token}'
         response = requests.get(url)
-        if response.status_code == 200:
-            return response.json().get('id')
-        return None
+        return response.json().get('id') if response.status_code == 200 else None
     except:
         return None
 
-def auto_post_public():
+def get_custom_messages():
+    print("\n\x1b[1;97mEnter your messages (type 'done' when finished):\x1b[0m")
+    messages = []
+    while True:
+        msg = input(f"\x1b[1;96mMessage {len(messages)+1}: \x1b[0m")
+        if msg.lower() == 'done':
+            if len(messages) < 1:
+                print("\x1b[1;91mPlease enter at least 1 message\x1b[0m")
+                continue
+            break
+        messages.append(msg)
+    return messages
+
+def auto_post_custom():
     display_header()
-    
-    # Get hidden access token input
     token = getpass('\x1b[1;91mEnter your Facebook access token (hidden): \x1b[0m')
     
-    # Verify token works with professional account
-    user_id = get_user_id(token)
-    if not user_id:
+    if not (user_id := get_user_id(token)):
         print("\x1b[1;91mInvalid token or couldn't verify account\x1b[0m")
         input("\n\x1b[1;97mPress Enter to continue...\x1b[0m")
         return
     
-    # Get post content
-    message = input('\x1b[1;91mEnter the post message: \x1b[0m')
+    messages = get_custom_messages()
     
-    # Get posting interval (default 30 seconds)
     try:
-        interval = int(input('\x1b[1;91mEnter posting interval in seconds (default 30): \x1b[0m') or 30)
+        interval = max(30, int(input('\x1b[1;91mMinimum delay between posts (seconds, min=30): \x1b[0m') or 30))
     except:
         interval = 30
     
-    # Get number of posts to make
     try:
-        num_posts = int(input('\x1b[1;91mEnter number of posts to make (0 for unlimited): \x1b[0m') or 1)
+        total_posts = int(input('\x1b[1;91mTotal posts to send (0=unlimited): \x1b[0m') or 0)
     except:
-        num_posts = 1
+        total_posts = 0
+
+    print(f"\n\x1b[1;95m{'='*50}")
+    print(f"READY TO POST {len(messages)} MESSAGES")
+    print(f"• Delay: {interval}s | {'Unlimited' if total_posts == 0 else f'Total: {total_posts}'}")
+    print(f"{'='*50}\x1b[0m")
     
-    # Confirmation
-    cont = input(f"\n\x1b[1;91mPost '{message}' PUBLICLY to your professional account every {interval} seconds? (yes/no): \x1b[0m").lower()
-    if cont != 'yes':
+    if input('\x1b[1;93mStart posting? (yes/no): \x1b[0m').lower() != 'yes':
         return
     
-    # Start posting
     post_count = 0
     try:
         while True:
-            try:
-                url = f"https://graph.facebook.com/v18.0/{user_id}/feed"
-                params = {
-                    'message': message,
-                    'access_token': token,
-                    'published': 'true',
-                    'privacy': '{"value":"EVERYONE"}',  # This makes the post public
-                }
-                response = requests.post(url, params=params)
-                
-                if response.status_code == 200:
-                    post_id = response.json().get('id')
-                    print(f"\x1b[1;92mSUCCESS: Public post created at {time.strftime('%H:%M:%S')}")
-                    print(f"Post ID: {post_id}\x1b[0m")
-                else:
-                    error_msg = response.json().get('error', {}).get('message', 'Unknown error')
-                    print(f"\x1b[1;91mERROR: Failed to create public post (Status: {response.status_code})")
-                    print(f"Facebook error: {error_msg}\x1b[0m")
-                    # Try again with different privacy parameter format if first attempt fails
-                    params['privacy'] = 'EVERYONE'
-                    response = requests.post(url, params=params)
+            for i, message in enumerate(messages):
+                try:
+                    params = {
+                        'message': message,
+                        'access_token': token,
+                        'published': 'true',
+                        'privacy': 'EVERYONE'
+                    }
+                    response = requests.post(
+                        url=f"https://graph.facebook.com/v18.0/{user_id}/feed",
+                        params=params,
+                        timeout=10
+                    )
+                    
                     if response.status_code == 200:
-                        print("\x1b[1;92mSUCCESS: Public post created on second attempt\x1b[0m")
-                
-            except Exception as e:
-                print(f"\x1b[1;91mError posting: {str(e)}\x1b[0m")
-            
-            post_count += 1
-            if num_posts > 0 and post_count >= num_posts:
-                break
-                
-            print(f"\x1b[1;97mWaiting {interval} seconds before next post...\x1b[0m")
-            time.sleep(interval)
-            
-    except KeyboardInterrupt:
-        print("\n\x1b[1;91mAuto-posting stopped by user\x1b[0m")
+                        print(f"\x1b[1;92m[{time.strftime('%H:%M:%S')}] POSTED: {message[:50]}...\x1b[0m")
+                    else:
+                        print(f"\x1b[1;91m[{time.strftime('%H:%M:%S')}] FAILED: {response.json().get('error',{}).get('message','Unknown error')}\x1b[0m")
+                    
+                    post_count += 1
+                    if total_posts > 0 and post_count >= total_posts:
+                        raise KeyboardInterrupt
+                        
+                    if i < len(messages)-1 or total_posts == 0:
+                        time.sleep(interval)
+                        
+                except Exception as e:
+                    print(f"\x1b[1;91m[{time.strftime('%H:%M:%S')}] ERROR: {str(e)}\x1b[0m")
+                    time.sleep(60)  # Longer wait on errors
     
-    print("\n\x1b[1;92mAuto-posting completed!\x1b[0m")
-    input("\n\x1b[1;97mPress Enter to continue...\x1b[0m")
+    except KeyboardInterrupt:
+        print("\n\x1b[1;93mStopped by user\x1b[0m")
+    
+    print(f"\n\x1b[1;95mCOMPLETED: {post_count} posts sent\x1b[0m")
+    input("\n\x1b[1;97mPress Enter to exit...\x1b[0m")
 
 if __name__ == "__main__":
-    while True:
-        try:
-            auto_post_public()
-        except KeyboardInterrupt:
-            print("\n\x1b[1;91mTool stopped by user\x1b[0m")
-            break
-        except Exception as e:
-            print(f"\x1b[1;91mError: {str(e)}\x1b[0m")
-            input("\n\x1b[1;97mPress Enter to continue...\x1b[0m")
+    try:
+        auto_post_custom()
+    except Exception as e:
+        print(f"\x1b[1;91mFatal Error: {str(e)}\x1b[0m")
+        input("\n\x1b[1;97mPress Enter to exit...\x1b[0m")
